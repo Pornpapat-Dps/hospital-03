@@ -1,0 +1,93 @@
+[
+  {
+    "id": "sensor-flow",
+    "type": "tab",
+    "label": "Simulated patient sensors"
+  },
+  {
+    "id": "sensor-timer",
+    "type": "inject",
+    "z": "sensor-flow",
+    "name": "Every 5 seconds",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "5",
+    "once": true,
+    "onceDelay": 2,
+    "wires": [
+      [
+        "registry-auth"
+      ]
+    ]
+  },
+  {
+    "id": "registry-auth",
+    "type": "function",
+    "z": "sensor-flow",
+    "name": "Authorize registry request",
+    "func": "const base = env.get('WEB_API_URL') || 'http://web:3000';\nmsg.method = 'GET';\nmsg.url = base.endsWith('/') ? base + 'api/device-registry' : base + '/api/device-registry';\nmsg.headers = { 'x-simulator-key': env.get('SIMULATOR_KEY') };\nreturn msg;",
+    "outputs": 1,
+    "wires": [
+      [
+        "registry-fetch"
+      ]
+    ]
+  },
+  {
+    "id": "registry-fetch",
+    "type": "http request",
+    "z": "sensor-flow",
+    "name": "Get active devices",
+    "method": "use",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "",
+    "wires": [
+      [
+        "sensor-generator"
+      ]
+    ]
+  },
+  {
+    "id": "sensor-generator",
+    "type": "function",
+    "z": "sensor-flow",
+    "name": "Generate readings",
+    "func": "let registry;\ntry { registry = JSON.parse(msg.payload); } catch (error) { node.warn('Device registry returned invalid JSON'); return null; }\nif (msg.statusCode !== 200 || !registry.success || !Array.isArray(registry.data)) { node.warn('Device registry unavailable'); return null; }\nconst org = encodeURIComponent(env.get('INFLUXDB_ORG'));\nconst bucket = encodeURIComponent(env.get('INFLUXDB_BUCKET'));\nconst token = env.get('INFLUXDB_TOKEN');\nconst now = Math.floor(Date.now() / 1000);\nconst influxBase = env.get('INFLUXDB_URL') || 'http://influxdb:8086';\nconst influxWriteUrl = (influxBase.endsWith('/') ? influxBase.slice(0, -1) : influxBase) + `/api/v2/write?org=${org}&bucket=${bucket}&precision=s`;\nreturn [registry.data.map((device, index) => {\n  const id = device.device_id;\n  if (!/^[A-Za-z0-9_-]{3,64}$/.test(id)) return null;\n  const heartRate = Math.round(70 + index * 5 + (Math.random() - 0.5) * 12);\n  const temperature = (36.5 + index * 0.1 + (Math.random() - 0.5) * 0.5).toFixed(2);\n  const battery = Math.max(25, Math.round(95 - index * 7));\n  return {\n    method: 'POST',\n    url: influxWriteUrl,\n    headers: { Authorization: `Token ${token}`, 'Content-Type': 'text/plain; charset=utf-8' },\n    payload: `${id} heart_rate=${heartRate}i,temperature=${temperature},BatteryPercent=${battery}i,posture=0i ${now}`\n  };\n}).filter(Boolean)];",
+    "outputs": 1,
+    "wires": [
+      [
+        "sensor-write"
+      ]
+    ]
+  },
+  {
+    "id": "sensor-write",
+    "type": "http request",
+    "z": "sensor-flow",
+    "name": "Write to InfluxDB",
+    "method": "use",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "",
+    "wires": [
+      [
+        "sensor-result"
+      ]
+    ]
+  },
+  {
+    "id": "sensor-result",
+    "type": "debug",
+    "z": "sensor-flow",
+    "name": "InfluxDB response status",
+    "active": true,
+    "tosidebar": true,
+    "complete": "statusCode",
+    "targetType": "msg",
+    "wires": []
+  }
+]

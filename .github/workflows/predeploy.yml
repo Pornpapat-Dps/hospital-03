@@ -1,0 +1,30 @@
+name: Predeploy checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Test, lint, and build
+        run: npm run build
+        env:
+          INFLUX_URL: http://127.0.0.1:8086
+          INFLUX_TOKEN: build-placeholder
+          INFLUX_ORG: build-placeholder
+          INFLUX_BUCKET: build-placeholder
+      - name: Validate Docker Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+      - name: Validate VPS Compose configuration
+        run: docker compose --env-file .env.example -f compose.yaml -f compose.production.yaml config --quiet
+        env:
+          SITE_DOMAIN: monitor.example.com
