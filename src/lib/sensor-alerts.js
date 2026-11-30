@@ -1,12 +1,13 @@
 // Demo alert thresholds. A stale reading is never evaluated as a current vital sign.
+import { staleAfterMs, staleAfterSeconds } from './sensor-timing.js';
 export function getSensorAlerts(sensor, now = Date.now()) {
   if (!sensor.assigned) return [];
   if (!sensor.hasReading) {
     const waitingMs = sensor.assigned_at ? now - Date.parse(sensor.assigned_at) : Infinity;
-    return waitingMs > 30000 ? [{ severity: 'warning', message: 'ยังไม่ได้รับข้อมูลจากเซนเซอร์เกิน 30 วินาที' }] : [];
+    return waitingMs > staleAfterMs ? [{ severity: 'warning', message: `ยังไม่ได้รับข้อมูลจากเซนเซอร์เกิน ${staleAfterSeconds} วินาที` }] : [];
   }
-  if (sensor.timestamp && now - Date.parse(sensor.timestamp) > 30000) {
-    return [{ severity: 'warning', message: 'ข้อมูลเซนเซอร์เก่ากว่า 30 วินาที' }];
+  if (sensor.timestamp && now - Date.parse(sensor.timestamp) > staleAfterMs) {
+    return [{ severity: 'warning', message: `ข้อมูลเซนเซอร์เก่ากว่า ${staleAfterSeconds} วินาที` }];
   }
   const alerts = [];
   const heartRate = Number(sensor.heartRate);

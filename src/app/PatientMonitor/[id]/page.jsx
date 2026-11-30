@@ -5,6 +5,7 @@ import { use } from 'react';
 import { ArrowLeft, Activity, AlertTriangle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { notify } from '@/lib/sweetalert';
+import { staleAfterMs, staleAfterSeconds } from '@/lib/sensor-timing';
 
 // Components
 import PatientInfoCard from './_components/PatientInfoCard/page';
@@ -154,7 +155,7 @@ export default function ViewDetailsPage({ params }) {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 5000);
+    const interval = setInterval(fetchData, staleAfterMs > 30000 ? 60000 : 5000);
     return () => clearInterval(interval);
   }, [fetchData]);
 
@@ -307,7 +308,7 @@ export default function ViewDetailsPage({ params }) {
   const readingAt = latestVal._time ? new Date(latestVal._time) : null;
   const hasReading = Boolean(readingAt && Number.isFinite(readingAt.getTime()));
   const historicalView = customMode || range !== '-1h';
-  const isStale = hasReading && !historicalView && Date.now() - readingAt.getTime() > 30000;
+  const isStale = hasReading && !historicalView && Date.now() - readingAt.getTime() > staleAfterMs;
   const isCritical = hasReading && (latestVal.heart_rate > 100 || latestVal.heart_rate < 60) && latestVal.heart_rate > 0;
   const status = !hasReading ? { label: 'ไม่มีข้อมูล', style: 'bg-slate-100 text-slate-700' } : historicalView ? { label: 'ข้อมูลย้อนหลัง', style: 'bg-[#E6EDF5] text-[#1B2A4A]' } : isStale ? { label: 'ข้อมูลเก่า', style: 'bg-amber-100 text-amber-900' } : isCritical ? { label: 'ต้องตรวจสอบ', style: 'bg-red-100 text-red-800' } : { label: 'ข้อมูลล่าสุด', style: 'bg-emerald-100 text-emerald-900' };
 
@@ -368,7 +369,7 @@ export default function ViewDetailsPage({ params }) {
       {/* ✨ Main Content */}
       <div className="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">
         <div className="mb-5 sm:hidden"><h1 className="text-xl font-semibold text-[#1B2A4A]">{deviceInfo?.patient_name || deviceId}</h1><p className="text-sm text-slate-600">{deviceId}</p></div>
-        <p className="mb-5 text-sm text-slate-700">{hasReading ? `ค่าล่าสุดจากเซนเซอร์: ${readingAt.toLocaleString('th-TH')}${isStale ? ' · ข้อมูลเก่ากว่า 30 วินาที' : ''}` : 'ยังไม่มีค่าจากเซนเซอร์ในช่วงเวลาที่เลือก'}</p>
+        <p className="mb-5 text-sm text-slate-700">{hasReading ? `ค่าล่าสุดจากเซนเซอร์: ${readingAt.toLocaleString('th-TH')}${isStale ? ` · ข้อมูลเก่ากว่า ${staleAfterSeconds} วินาที` : ''}` : 'ยังไม่มีค่าจากเซนเซอร์ในช่วงเวลาที่เลือก'}</p>
         <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-12">
           
           {/* ✨ Left Sidebar - Info Cards (Sticky) */}

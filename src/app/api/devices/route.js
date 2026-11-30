@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getInfluxDB } from '../../../lib/influxdb';
+import { usesPostgresReadings, deviceReadings, relativeStart } from '@/lib/postgres-readings';
 import { authError, currentUser, canViewDevice } from '@/lib/require-auth';
 
 // จะรับค่า device แทน hospital ทุกๆ 1 ชม
@@ -61,8 +62,13 @@ export async function GET(request) {
 
     // 3. Flux Query
     // --- จุดที่แก้ไข: เอา rangeQuery ที่เราสร้างข้างบนมาแปะตรงนี้ ---
-    const { queryApi, bucket } = getInfluxDB();
-    const fluxQuery = `
+    let data;
+    if (usesPostgresReadings()) {
+      data = await deviceReadings(device_id, startParam || relativeStart(relativeRange || '-1h'), stopParam || new Date().toISOString(), true);
+      data = data.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => key === '_time' || fields.map(field => field.trim()).includes(key))));
+    } else {
+      const { queryApi, bucket } = getInfluxDB();
+      const fluxQuery = `
       from(bucket: "${bucket}")
         ${rangeQuery}  
         |> filter(fn: (r) => r["_measurement"] == "${device_id}")
@@ -72,7 +78,8 @@ export async function GET(request) {
     `;
     // -----------------------------------------------------------
 
-    const data = await queryApi.collectRows(fluxQuery);
+      data = await queryApi.collectRows(fluxQuery);
+    }
 
     return NextResponse.json({ 
       success: true, 

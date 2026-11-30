@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSensorAlerts } from '../src/lib/sensor-alerts.js';
+import { staleAfterMs } from '../src/lib/sensor-timing.js';
 import { validatePatientInput } from '../src/lib/patient-input.js';
 
 const now = Date.parse('2026-01-01T00:00:00.000Z');
@@ -16,7 +17,7 @@ const current = {
 
 test('alerts ignore an unassigned sensor and do not treat stale vitals as live', () => {
   assert.deepEqual(getSensorAlerts({ ...current, assigned: false, heartRate: 130 }, now), []);
-  const stale = getSensorAlerts({ ...current, timestamp: new Date(now - 31_000).toISOString(), heartRate: 130 }, now);
+  const stale = getSensorAlerts({ ...current, timestamp: new Date(now - staleAfterMs - 1_000).toISOString(), heartRate: 130 }, now);
   assert.equal(stale.length, 1);
   assert.equal(stale[0].severity, 'warning');
   assert.match(stale[0].message, /เก่ากว่า/);

@@ -1,5 +1,10 @@
 # Sensor data contract
 
+The Docker mode below uses InfluxDB and Node-RED. Cloud demo mode stores the same
+fields in Supabase PostgreSQL table `sensor_reading` and generates fictional
+readings with Supabase Cron once per minute. Select it with
+`SENSOR_BACKEND=postgres`; see `docs/supabase-deployment.md`.
+
 The current API expects **one InfluxDB measurement per `device_id`**. The initial simulator uses `sensor-001`, `sensor-002`, and `sensor-003`; each ID also exists in PostgreSQL `device.device_id`. New IDs use letters, digits, `_`, or `-` and are 3–64 characters long. IDs cannot be edited. A paused ID is resumed from its existing record.
 
 | Field | Type | Unit / meaning |

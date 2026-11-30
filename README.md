@@ -46,6 +46,8 @@ Run `docker compose logs -f node-red influxdb web` to inspect failures. The envi
 
 To run the complete stack on one VPS, follow [`docs/vps-deployment.md`](docs/vps-deployment.md). Its `compose.production.yaml` overlay adds Caddy for public HTTPS while keeping the databases and Node-RED editor private. Run `./scripts/deploy-vps.sh` for each release; its web image build repeats the automated checks before starting the updated containers.
 
+For a hosted demo without a VPS, follow [`docs/supabase-deployment.md`](docs/supabase-deployment.md). The cloud build uses Supabase PostgreSQL for application records and simulated sensor history, while local Docker continues using InfluxDB and Node-RED. Select the cloud backend with `SENSOR_BACKEND=postgres`; leave it unset for Docker.
+
 ## Stop or reset
 
 `docker compose down` stops containers and retains data. `docker compose down -v` deletes the local database and Node-RED volumes; use it only when you intentionally want to reset this demo. PostgreSQL initialization scripts run only when a fresh volume is created.

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getInfluxDB } from "@/lib/influxdb";
+import { usesPostgresReadings, latestReadings, deviceReadings, relativeStart } from '@/lib/postgres-readings';
 import pool from "@/lib/db";
 import { authError, currentUser, canViewDevice } from '@/lib/require-auth';
 
@@ -177,7 +178,6 @@ export async function GET(request) {
 // Helper: ดึงข้อมูล Dashboard
 // ==========================================
 async function getDashboardData(at, user) {
-  const { queryApi, bucket } = getInfluxDB();
   const stop = at ? new Date(at).toISOString() : null;
   const assignmentJoin = stop
     ? 'a.assigned_at <= $1 AND (a.discharged_at IS NULL OR a.discharged_at > $1)'
@@ -206,8 +206,13 @@ async function getDashboardData(at, user) {
 
   // 2. ดึงค่าล่าสุดจาก InfluxDB
   const start = at ? new Date(Date.parse(at) - 24 * 60 * 60 * 1000).toISOString() : null;
-  const timeRange = at ? `range(start: ${start}, stop: ${stop})` : 'range(start: -1h)';
-  const fluxQuery = `
+  let readingsPromise;
+  if (usesPostgresReadings()) {
+    readingsPromise = latestReadings({ start: start || relativeStart('-1h'), stop: stop || new Date().toISOString() });
+  } else {
+    const { queryApi, bucket } = getInfluxDB();
+    const timeRange = at ? `range(start: ${start}, stop: ${stop})` : 'range(start: -1h)';
+    const fluxQuery = `
     from(bucket: "${bucket}")
       |> ${timeRange}
       |> filter(fn: (r) => 
@@ -220,10 +225,12 @@ async function getDashboardData(at, user) {
       |> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
       |> group(columns: ["_measurement"])
   `;
+    readingsPromise = queryApi.collectRows(fluxQuery);
+  }
 
   const [allDevices, latestReadings] = await Promise.all([
     pool.query(postgresQuery, stop ? [stop, user.role === 'admin', user.id] : [user.role === 'admin', user.id]),
-    queryApi.collectRows(fluxQuery),
+    readingsPromise,
   ]);
 
   // 3. Merge ข้อมูล
@@ -261,8 +268,6 @@ async function getDashboardData(at, user) {
 // Helper: ดึงข้อมูลเฉพาะ Device
 // ==========================================
 async function getDeviceDetail(device_id, range, start, end) {
-  const { queryApi, bucket } = getInfluxDB();
-  const sanitizedDeviceId = device_id.replace(/["\\]/g, "");
 
   // 2. ดึงข้อมูล Assignment จาก PostgreSQL
   const postgresQuery = `
@@ -289,18 +294,14 @@ async function getDeviceDetail(device_id, range, start, end) {
   if (!postgresResult.rows.length) return NextResponse.json({ error: 'ไม่พบอุปกรณ์' }, { status: 404 });
   if (!isAssigned && !(start && end)) return NextResponse.json({ success: true, device_id, exists_in_influxdb: false, info: postgresResult.rows[0], is_assigned: false, sensor_data: [] });
 
-  // 3. สร้าง Time Range Query
-  let timeRange;
-  if (start && end) {
-    timeRange = `range(start: ${start}, stop: ${end})`;
-    console.log(`📊 Custom Range: ${start} → ${end}`);
+  let historicalData;
+  if (usesPostgresReadings()) {
+    historicalData = await deviceReadings(device_id, start || relativeStart(range), end || new Date().toISOString());
   } else {
-    timeRange = `range(start: ${range})`;
-    console.log(`📊 Quick Range: ${range}`);
-  }
-
-  // 4. ดึง Historical Data
-  const historicalQuery = `
+    const { queryApi, bucket } = getInfluxDB();
+    const sanitizedDeviceId = device_id.replace(/["\\]/g, "");
+    const timeRange = start && end ? `range(start: ${start}, stop: ${end})` : `range(start: ${range})`;
+    const historicalQuery = `
     from(bucket: "${bucket}")
       |> ${timeRange}
       |> filter(fn: (r) => r["_measurement"] == "${sanitizedDeviceId}")
@@ -313,15 +314,15 @@ async function getDeviceDetail(device_id, range, start, end) {
       |> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
       |> sort(columns: ["_time"])
   `;
-
-  const historicalData = await queryApi.collectRows(historicalQuery);
+    historicalData = await queryApi.collectRows(historicalQuery);
+  }
   console.log(`✅ Found ${historicalData.length} data points`);
 
   // 5. ส่ง Response
   return NextResponse.json({
     success: true,
     device_id: device_id,
-    exists_in_influxdb: true,
+    exists_in_influxdb: historicalData.length > 0,
     info: postgresResult.rows.length > 0 ? postgresResult.rows[0] : null,
     is_assigned: isAssigned,
     sensor_data: historicalData.map((row) => ({

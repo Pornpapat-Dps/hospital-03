@@ -3,6 +3,7 @@ import StatusBadge from '../StatusBadge/page';
 import PatientInfo from '../PatientInfo/page';
 import VitalSign from '../VitalSign/page';
 import BatteryIndicator from '../BatteryIndicator/page';
+import { staleAfterSeconds } from '@/lib/sensor-timing';
 
 const statusColorMap = {
   critical: 'border-red-500',
@@ -71,7 +72,7 @@ export default function SensorCard({
         {/* Device ID */}
         <h3 className="text-lg font-bold text-gray-900 mb-2">{id}</h3>
         {alerts.length > 0 && <button type="button" onClick={() => onShowAlerts?.(id)} className={`mb-3 flex min-h-11 w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2A4A] ${alerts.some(alert => alert.severity === 'critical') ? 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100' : 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'}`}><span className="flex items-center gap-2"><BellRing size={17} /> แจ้งเตือนเซนเซอร์</span><span>{alerts.length} รายการ</span></button>}
-        {staleReading && !alerts.length && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">ข้อมูลเก่ากว่า 30 วินาที ตรวจสอบการเชื่อมต่อ</p>}
+        {staleReading && !alerts.length && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">ข้อมูลเก่ากว่า {staleAfterSeconds} วินาที ตรวจสอบการเชื่อมต่อ</p>}
 
         {hasReading ? (
           <>

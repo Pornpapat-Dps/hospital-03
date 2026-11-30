@@ -14,6 +14,7 @@ import NativeSelectField from '@/components/NativeSelectField';
 import { useRouter } from 'next/navigation';
 import Swal from 'sweetalert2';
 import { getSensorAlerts } from '@/lib/sensor-alerts';
+import { staleAfterMs } from '@/lib/sensor-timing';
 
 export default function PatientMonitor() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function PatientMonitor() {
   const [selectedAt, setSelectedAt] = useState(null);
   const [historyInput, setHistoryInput] = useState('');
   const [timeError, setTimeError] = useState('');
-  const [refreshOption, setRefreshOption] = useState('5');
+  const [refreshOption, setRefreshOption] = useState(staleAfterMs > 30000 ? '60' : '5');
   const [customSeconds, setCustomSeconds] = useState('15');
   const [lastUpdated, setLastUpdated] = useState(null);
   const requestIdRef = useRef(0);
@@ -66,7 +67,7 @@ export default function PatientMonitor() {
           if (heartRate === 0) status = 'inactive';
           else if (heartRate > 100 || heartRate < 60) status = 'critical';
           else status = 'active';
-          if (!selectedAt && (!sensorData.last_seen || Date.now() - Date.parse(sensorData.last_seen) > 30000)) status = 'stale';
+          if (!selectedAt && (!sensorData.last_seen || Date.now() - Date.parse(sensorData.last_seen) > staleAfterMs)) status = 'stale';
         }
 
         const sensor = {
@@ -74,7 +75,7 @@ export default function PatientMonitor() {
           status: status,
           assigned: Boolean(device.assignment_id),
           hasReading: Boolean(sensorData.last_seen),
-          staleReading: Boolean(!selectedAt && sensorData.last_seen && Date.now() - Date.parse(sensorData.last_seen) > 30000),
+          staleReading: Boolean(!selectedAt && sensorData.last_seen && Date.now() - Date.parse(sensorData.last_seen) > staleAfterMs),
           patientName: device.patient_name || 'ว่าง',
           hn: device.hn || '-',
           heartRate: sensorData.heart_rate || 0,
