@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, Search, Trash2, X } from 'lucide-react';
+import { Pencil, Search, PauseCircle, RotateCcw, X } from 'lucide-react';
 import SweetAlertDialog from '../../SweetAlertDialog';
 import DateTimePicker from '@/components/DateTimePicker';
 import NativeSelectField from '@/components/NativeSelectField';
@@ -53,26 +53,38 @@ export default function PatientManagerModal({ isOpen, onClose, onReopen, onChang
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   };
-  const archive = async (patient) => {
+  const pauseTracking = async (patient) => {
     const devices = patient.active_devices?.length || 0;
     onClose();
     await new Promise((resolve) => setTimeout(resolve, 180));
-    if (!await confirmAction(`นำ ${patient.name} (HN: ${patient.hn}) ออกจากรายการ?`, `${devices ? `เซนเซอร์ที่ผูกอยู่ ${devices} เครื่องจะถูกปลด ` : ''}ประวัติเดิมจะยังอยู่`, 'นำออก')) { onReopen(); return; }
+    if (!await confirmAction(`พักการติดตาม ${patient.name} (HN: ${patient.hn})?`, `${devices ? `เซนเซอร์ที่ผูกอยู่ ${devices} เครื่องจะถูกปลด ` : ''}ข้อมูลและประวัติจะยังอยู่ สามารถเปิดกลับมาใช้ HN เดิมได้`, 'พักการติดตาม')) { onReopen(); return; }
     setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch(`/api/patients/${encodeURIComponent(patient.hn)}`, { method: 'DELETE' });
+      const response = await fetch(`/api/patients/${encodeURIComponent(patient.hn)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'pause' }) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'นำผู้ป่วยออกไม่สำเร็จ');
-      setMessage('นำผู้ป่วยออกจากรายการแล้ว');
+      if (!response.ok) throw new Error(result.error || 'พักการติดตามไม่สำเร็จ');
+      setMessage('พักการติดตามแล้ว สามารถเปิดกลับมาใช้ HN เดิมได้');
       if (editingHn === patient.hn) reset();
       await loadPatients();
       await onChanged();
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); onReopen(); }
   };
+  const resumeTracking = async (patient) => {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(`/api/patients/${encodeURIComponent(patient.hn)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'resume' }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'เปิดกลับมาติดตามไม่สำเร็จ');
+      setMessage('เปิดกลับมาติดตามแล้ว สามารถกำหนดเซนเซอร์ให้ HN เดิมได้');
+      await loadPatients();
+      await onChanged();
+    } catch (cause) { setError(cause.message); }
+    finally { setBusy(false); }
+  };
   const visible = patients
     .filter((patient) => `${patient.hn} ${patient.name} ${patient.lastname || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
-    .sort((a, b) => Number(Boolean(b.active_devices?.length)) - Number(Boolean(a.active_devices?.length)) || a.hn.localeCompare(b.hn, undefined, { numeric: true }));
+    .sort((a, b) => Number(b.active) - Number(a.active) || Number(Boolean(b.active_devices?.length)) - Number(Boolean(a.active_devices?.length)) || a.hn.localeCompare(b.hn, undefined, { numeric: true }));
 
   return <SweetAlertDialog isOpen={isOpen} onClose={onClose} width="52rem">
     <div aria-labelledby="patient-manager-title" className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-8">
@@ -87,7 +99,7 @@ export default function PatientManagerModal({ isOpen, onClose, onReopen, onChang
       </form>
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}{message && <p role="status" className="mt-4 text-sm text-emerald-800">{message}</p>}
       {!createOnly && <><div className="mt-6 flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold text-[#101828]">ผู้ป่วยในรายการ ({patients.length})</h3><div className="relative w-full sm:w-64"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input aria-label="ค้นหาผู้ป่วย" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ค้นหาชื่อหรือ HN" className={`${inputClass} pl-9`} /></div></div>
-      <div className="mt-3 space-y-2">{loading ? <p className="text-sm text-slate-600">กำลังโหลด...</p> : visible.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-600">{search ? 'ไม่พบผู้ป่วยที่ค้นหา' : 'ยังไม่มีข้อมูลผู้ป่วย'}</p> : visible.map((patient) => <div key={patient.hn} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div><p className="font-semibold text-[#101828]">{patient.name} {patient.lastname || ''} <span className="font-normal text-slate-500">· {patient.hn}</span></p><p className="text-sm text-slate-600">{patient.active_devices?.length ? `กำลังใช้ ${patient.active_devices.join(', ')}` : 'ยังไม่ผูกเซนเซอร์'}</p></div><div className="flex gap-2"><button disabled={busy} type="button" onClick={() => { setEditingHn(patient.hn); setForm({ hn: patient.hn, name: patient.name, lastname: patient.lastname || '', gender: patient.gender || '', date_of_birth: patient.date_of_birth?.slice(0, 10) || '' }); setError(''); setMessage(''); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#1B2A4A] hover:bg-slate-50 disabled:opacity-50"><Pencil size={14} /> แก้ไข</button><button disabled={busy} type="button" onClick={() => archive(patient)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={14} /> นำออก</button></div></div>)}</div></>}
+      <div className="mt-3 space-y-2">{loading ? <p className="text-sm text-slate-600">กำลังโหลด...</p> : visible.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-600">{search ? 'ไม่พบผู้ป่วยที่ค้นหา' : 'ยังไม่มีข้อมูลผู้ป่วย'}</p> : visible.map((patient) => <div key={patient.hn} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div><p className="font-semibold text-[#101828]">{patient.name} {patient.lastname || ''} <span className="font-normal text-slate-500">· {patient.hn}</span></p><p className="text-sm text-slate-600">{patient.active ? patient.active_devices?.length ? `กำลังใช้ ${patient.active_devices.join(', ')}` : 'พร้อมติดตาม · ยังไม่ผูกเซนเซอร์' : 'พักการติดตาม · ใช้ HN เดิมเมื่อกลับมา'}</p></div><div className="flex flex-wrap gap-2"><button disabled={busy} type="button" onClick={() => { setEditingHn(patient.hn); setForm({ hn: patient.hn, name: patient.name, lastname: patient.lastname || '', gender: patient.gender || '', date_of_birth: patient.date_of_birth?.slice(0, 10) || '' }); setError(''); setMessage(''); }} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#1B2A4A] hover:bg-slate-50 disabled:opacity-50"><Pencil size={14} /> แก้ไข</button>{patient.active ? <button disabled={busy} type="button" onClick={() => pauseTracking(patient)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-amber-300 px-3 py-2 text-sm text-amber-900 hover:bg-amber-50 disabled:opacity-50"><PauseCircle size={16} /> พักการติดตาม</button> : <button disabled={busy} type="button" onClick={() => resumeTracking(patient)} className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-emerald-300 px-3 py-2 text-sm text-emerald-900 hover:bg-emerald-50 disabled:opacity-50"><RotateCcw size={16} /> กลับมาติดตาม</button>}</div></div>)}</div></>}
     </div>
   </SweetAlertDialog>;
 }

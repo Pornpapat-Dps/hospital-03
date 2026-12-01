@@ -43,9 +43,9 @@ export async function POST(request) {
 
     try {
       // Existing patients are looked up by HN; assigning a sensor must not erase their details.
-      let patientResult = await client.query('SELECT * FROM patient WHERE hn = $1', [hn]);
+      let patientResult = await client.query('SELECT * FROM patient WHERE hn = $1 FOR UPDATE', [hn]);
       if (patientResult.rows[0]?.active === false) {
-        const error = new Error('HN นี้ถูกนำออกจากรายการแล้ว');
+        const error = new Error('HN นี้พักการติดตามอยู่ กรุณาเปิดกลับมาก่อน');
         error.status = 409;
         throw error;
       }

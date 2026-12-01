@@ -34,7 +34,7 @@ export default function AssignSensorModal({ devices, onAssign, isOpen, onClose }
     const controller = new AbortController();
     setLoadingPatients(true);
     setError('');
-    fetch('/api/patients', { signal: controller.signal, cache: 'no-store' })
+    fetch('/api/patients?active=true', { signal: controller.signal, cache: 'no-store' })
       .then((response) => { if (!response.ok) throw new Error('โหลดรายชื่อผู้ป่วยไม่สำเร็จ'); return response.json(); })
       .then((result) => setPatients(result.data || []))
       .catch((cause) => { if (cause.name !== 'AbortError') setError(cause.message); })
