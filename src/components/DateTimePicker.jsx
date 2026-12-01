@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Check, ChevronDown } from 'lucide-react';
-import { Select as SelectPrimitive } from 'radix-ui';
 import { th } from 'date-fns/locale';
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/button';
@@ -25,23 +24,37 @@ function formatLocalDate(day) {
 }
 
 function CalendarDropdown({ options, value, onChange, disabled, 'aria-label': ariaLabel }) {
-  const popupContainer = typeof document !== 'undefined' ? document.querySelector('[data-calendar-dropdown-container]') || undefined : undefined;
-  return <SelectPrimitive.Root value={String(value)} onValueChange={(next) => onChange({ target: { value: next } })} disabled={disabled}>
-    <SelectPrimitive.Trigger aria-label={ariaLabel} className="inline-flex min-h-9 items-center justify-between gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#1B2A4A] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2A4A]">
-      <SelectPrimitive.Value />
-      <SelectPrimitive.Icon><ChevronDown size={15} aria-hidden="true" /></SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
-    <SelectPrimitive.Portal container={popupContainer}>
-      <SelectPrimitive.Content position="popper" sideOffset={4} collisionPadding={8} className="z-[200] max-h-[min(16rem,50dvh)] overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-        <SelectPrimitive.Viewport className="max-h-[min(15rem,48dvh)] min-w-[5.5rem] overflow-y-auto">
-          {options?.map((option) => <SelectPrimitive.Item key={option.value} value={String(option.value)} disabled={option.disabled} className="relative flex min-h-10 cursor-pointer items-center rounded-lg py-2 pl-8 pr-3 text-sm text-[#1B2A4A] outline-none data-[highlighted]:bg-[#E6EDF5] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40">
-            <SelectPrimitive.ItemIndicator className="absolute left-2"><Check size={15} aria-hidden="true" /></SelectPrimitive.ItemIndicator>
-            <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-          </SelectPrimitive.Item>)}
-        </SelectPrimitive.Viewport>
-      </SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
-  </SelectPrimitive.Root>;
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const listRef = useRef(null);
+  const selectedIndex = options?.findIndex((option) => String(option.value) === String(value)) ?? -1;
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && listRef.current && selectedIndex >= 0) {
+      listRef.current.scrollTop = Math.max(0, selectedIndex * 40 - 80);
+    }
+  }, [open, selectedIndex]);
+
+  const selectedLabel = options?.[selectedIndex]?.label;
+  return <div ref={rootRef} className="relative">
+    <button type="button" role="combobox" aria-label={ariaLabel} aria-expanded={open} aria-controls={open ? `${ariaLabel}-options` : undefined} disabled={disabled} onClick={() => setOpen((current) => !current)} onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }} className="inline-flex min-h-9 items-center justify-between gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#1B2A4A] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2A4A]">
+      {selectedLabel}<ChevronDown size={15} aria-hidden="true" />
+    </button>
+    {open && <div id={`${ariaLabel}-options`} ref={listRef} role="listbox" aria-label={ariaLabel} className="absolute left-0 top-full z-50 mt-1 max-h-60 min-w-24 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+      {options?.map((option) => <button key={option.value} type="button" role="option" aria-selected={String(option.value) === String(value)} disabled={option.disabled} onClick={() => { onChange({ target: { value: String(option.value) } }); setOpen(false); }} className="relative flex h-10 w-full cursor-pointer items-center rounded-lg py-2 pl-8 pr-3 text-left text-sm text-[#1B2A4A] hover:bg-[#E6EDF5] focus-visible:bg-[#E6EDF5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40">
+        {String(option.value) === String(value) && <Check size={15} aria-hidden="true" className="absolute left-2" />}{option.label}
+      </button>)}
+    </div>}
+  </div>;
 }
 
 export default function DateTimePicker({ value, onChange, label, disabled = false, dateOnly = false, minDate, maxDate, defaultTime = '12:00', id }) {
