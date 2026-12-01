@@ -11,7 +11,7 @@ export async function POST(request) {
     const normalized = String(email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) || normalized.length > 150) return NextResponse.json({ error: 'อีเมลไม่ถูกต้อง' }, { status: 400 });
     const found = await pool.query('SELECT id FROM users WHERE lower(email) = $1 AND is_active = true', [normalized]);
-    if (!found.rowCount) return NextResponse.json(generic);
+    if (!found.rowCount) return NextResponse.json({ code: 'ACCOUNT_NOT_APPROVED', error: 'อีเมลนี้ยังไม่ได้รับสิทธิ์เข้าใช้งาน กรุณาติดต่อแอดมิน' }, { status: 403 });
     const localMailpit = process.env.SMTP_HOST === 'mailpit';
     if (!localMailpit && (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD)) return NextResponse.json({ error: 'ระบบส่งอีเมลยังไม่ได้ตั้งค่า กรุณาติดต่อผู้ดูแลระบบ' }, { status: 503 });
     const userId = found.rows[0].id;
