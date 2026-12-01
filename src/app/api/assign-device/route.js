@@ -228,14 +228,14 @@ async function getDashboardData(at, user) {
     readingsPromise = queryApi.collectRows(fluxQuery);
   }
 
-  const [allDevices, latestReadings] = await Promise.all([
+  const [allDevices, recentReadings] = await Promise.all([
     pool.query(postgresQuery, stop ? [stop, user.role === 'admin', user.id] : [user.role === 'admin', user.id]),
     readingsPromise,
   ]);
 
   // 3. Merge ข้อมูล
   const readingMap = {};
-  latestReadings.forEach((row) => {
+  recentReadings.forEach((row) => {
     readingMap[row._measurement] = row;
   });
 
