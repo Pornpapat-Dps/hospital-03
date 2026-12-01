@@ -30,6 +30,16 @@ test('alerts detect critical readings and low battery at the documented boundari
   assert.equal(alerts.filter((alert) => alert.severity === 'warning').length, 1);
 });
 
+test('demo scenarios distinguish movement from slow pulse, fast pulse, and fall', () => {
+  assert.deepEqual(getSensorAlerts({ ...current, posture: 2 }, now), []);
+  assert.match(getSensorAlerts({ ...current, heartRate: 52, posture: 0 }, now)[0].message, /ชีพจร 52/);
+  assert.match(getSensorAlerts({ ...current, heartRate: 118, posture: 2 }, now)[0].message, /ชีพจร 118/);
+  const fall = getSensorAlerts({ ...current, posture: 3 }, now);
+  assert.equal(fall.length, 1);
+  assert.equal(fall[0].severity, 'critical');
+  assert.match(fall[0].message, /ล้ม/);
+});
+
 test('patient input rejects malformed identifiers and impossible birth dates', () => {
   assert.ok(validatePatientInput({ hn: '../bad', name: 'Demo' }, true).error);
   assert.ok(validatePatientInput({ hn: 'HN001', name: 'Demo', date_of_birth: '2025-02-30' }, true).error);

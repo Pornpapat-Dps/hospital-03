@@ -169,6 +169,7 @@ export default function PatientMonitor() {
     };
   }, [sensors]);
   const alertSensors = useMemo(() => sensors.filter(sensor => sensor.alerts?.length), [sensors]);
+  const criticalSensors = useMemo(() => alertSensors.filter(sensor => sensor.alerts.some(alert => alert.severity === 'critical')), [alertSensors]);
 
   const showAlerts = (deviceId) => {
     const items = deviceId ? alertSensors.filter(sensor => sensor.id === deviceId) : alertSensors;
@@ -272,6 +273,25 @@ export default function PatientMonitor() {
 
       {/* Main Content Area */}
       <main className="p-4 sm:p-6 max-w-[1600px] mx-auto">
+        {!selectedAt && criticalSensors.length > 0 && (
+          <section role="alert" aria-label="อุปกรณ์ที่ต้องให้ผู้ดูแลตรวจ" className="mb-6 rounded-2xl border-2 border-red-300 bg-red-50 p-4 text-red-950 shadow-sm">
+            <div className="flex items-start gap-3">
+              <BellRing className="mt-0.5 shrink-0 text-red-700" size={22} aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-bold">พบข้อมูลผิดปกติ {criticalSensors.length} อุปกรณ์ · ให้ผู้ดูแลตรวจสอบ</h2>
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {criticalSensors.map(sensor => (
+                    <li key={sensor.id} className="rounded-xl border border-red-200 bg-white p-3 text-sm">
+                      <span className="font-semibold">{sensor.patientName} · {sensor.id}</span>
+                      <span className="mt-1 block">{sensor.alerts.filter(alert => alert.severity === 'critical').map(alert => alert.message).join(' · ')}</span>
+                      <a href={`/PatientMonitor/${sensor.id}`} className="mt-2 inline-flex min-h-11 items-center font-semibold text-red-800 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800">ดูข้อมูลเซนเซอร์</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
         <section aria-label="เลือกเวลาข้อมูล" className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <button type="button" onClick={() => { setSelectedAt(null); setTimeError(''); }} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${!selectedAt ? 'bg-[#1B2A4A] text-white' : 'bg-[#E6EDF5] text-[#1B2A4A]'}`}>ข้อมูลปัจจุบัน</button>
           <DateTimePicker id="history-at" label="ดูข้อมูลย้อนหลัง ณ เวลา" value={historyInput} onChange={setHistoryInput} minDate={new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)} maxDate={new Date()} />

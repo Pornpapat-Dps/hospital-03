@@ -5,6 +5,14 @@ fields in Supabase PostgreSQL table `sensor_reading` and generates fictional
 readings with Supabase Cron once per minute. Select it with
 `SENSOR_BACKEND=postgres`; see `docs/supabase-deployment.md`.
 
+The four fictional demo pairs are `DEMO-001/sensor-001` (normal pulse,
+resting/slow movement/light running), `DEMO-002/sensor-002` (48–55 bpm,
+resting), `DEMO-003/sensor-003` (112–125 bpm, light running), and
+`DEMO-004/sensor-004` (fall posture). All use 36.4–37.1 °C and 55–95% battery.
+The fall scenario remains active so it is easy to inspect in a demonstration.
+Other assigned devices receive normal fictional values. These are fixed test
+scenarios, not patient measurements or clinical thresholds.
+
 The current API expects **one InfluxDB measurement per `device_id`**. The initial simulator uses `sensor-001`, `sensor-002`, and `sensor-003`; each ID also exists in PostgreSQL `device.device_id`. New IDs use letters, digits, `_`, or `-` and are 3–64 characters long. IDs cannot be edited. A paused ID is resumed from its existing record.
 
 | Field | Type | Unit / meaning |
@@ -18,4 +26,4 @@ Each point uses a Unix timestamp in seconds. Node-RED obtains the active IDs tha
 
 The overview API returns no sensor values for an unassigned device, even if old points exist. A newly assigned device waits for a point recorded after the assignment time. The overview API reads the latest point from the last hour for current mode. With `at=<ISO 8601>`, it reads the latest point in the preceding 24 hours ending at the selected time, up to 30 days ago. Detail history reads by measurement. Changing measurement or field names requires matching changes in `node-red/flows.json`, `src/app/api/assign-device/route.js`, chart components, and this document.
 
-The current-mode Dashboard uses demo alert thresholds: heart rate below 60 or above 100 bpm, temperature below 35.5 or above 37.8 °C, posture 3 (fall), and battery below 20%. Missing data more than 30 seconds after assignment or a reading older than 30 seconds raises a connection warning; stale readings are not checked against vital-sign thresholds. Alerts are calculated from the latest visible device readings, are not persisted, and are not clinical alarms.
+The current-mode Dashboard uses demo alert thresholds: heart rate below 60 or above 100 bpm, temperature below 35.5 or above 37.8 °C, posture 3 (fall), and battery below 20%. Posture 0 (rest), 1 (standing/slow walk), and 2 (fast walk/light run) are normal posture states. Missing data more than 30 seconds after assignment or a reading older than 30 seconds raises a connection warning; the hosted one-minute Cron uses a 150-second threshold. Stale readings are not checked against vital-sign thresholds. Critical alerts appear in an on-screen caregiver banner and notification list; they are not persisted or sent by email/SMS and are not clinical alarms.

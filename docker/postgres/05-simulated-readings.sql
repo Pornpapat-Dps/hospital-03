@@ -15,18 +15,29 @@ CREATE INDEX IF NOT EXISTS sensor_reading_time_idx ON sensor_reading (recorded_a
 -- role needs access to these tables.
 ALTER TABLE sensor_reading ENABLE ROW LEVEL SECURITY;
 
--- Supabase Cron can call this function every minute. It writes only for active,
--- assigned devices. The simulator is fictional and must not be used for care.
+-- Supabase Cron calls this every minute. Four explicitly paired demo devices show
+-- normal, slow, fast, and fall scenarios; other devices keep normal demo values.
+-- This simulator is fictional and must not be used for care.
 CREATE OR REPLACE FUNCTION generate_demo_readings() RETURNS void
 LANGUAGE sql SET search_path = public AS $$
   INSERT INTO sensor_reading (device_id, recorded_at, heart_rate, temperature, battery_percent, posture)
   SELECT d.device_id, date_trunc('minute', now()),
-         65 + floor(random() * 36)::integer,
-         round((36 + random() * 1.8)::numeric, 1)::double precision,
-         20 + floor(random() * 81)::integer,
-         CASE WHEN random() < 0.005 THEN 3 ELSE floor(random() * 3)::integer END
+         CASE
+           WHEN d.device_id = 'sensor-002' AND a.hn = 'DEMO-002' THEN 48 + floor(random() * 8)::integer
+           WHEN d.device_id = 'sensor-003' AND a.hn = 'DEMO-003' THEN 112 + floor(random() * 14)::integer
+           ELSE 72 + floor(random() * 13)::integer
+         END,
+         round((36.4 + random() * 0.7)::numeric, 1)::double precision,
+         55 + floor(random() * 41)::integer,
+         CASE
+           WHEN d.device_id = 'sensor-004' AND a.hn = 'DEMO-004' THEN 3
+           WHEN d.device_id = 'sensor-003' AND a.hn = 'DEMO-003' THEN 2
+           WHEN d.device_id = 'sensor-002' AND a.hn = 'DEMO-002' THEN 0
+           ELSE floor(random() * 3)::integer
+         END
   FROM device d
   JOIN assign_device a ON a.device_id = d.device_id AND a.status = 'active'
+  JOIN patient p ON p.hn = a.hn AND p.active = true
   WHERE d.active = true
   ON CONFLICT (device_id, recorded_at) DO NOTHING;
 $$;

@@ -19,7 +19,7 @@ export async function GET(request) {
   }
   try {
     const result = simulatorAuthorized(request)
-      ? await pool.query("SELECT d.device_id, d.location, d.model FROM device d WHERE d.active = true AND EXISTS (SELECT 1 FROM assign_device a JOIN patient p ON p.hn = a.hn WHERE a.device_id = d.device_id AND a.status = 'active' AND p.active = true) ORDER BY d.device_id")
+      ? await pool.query("SELECT d.device_id, d.location, d.model, a.hn FROM device d JOIN assign_device a ON a.device_id = d.device_id AND a.status = 'active' JOIN patient p ON p.hn = a.hn AND p.active = true WHERE d.active = true ORDER BY d.device_id")
       : await pool.query('SELECT device_id, location, model, active FROM device ORDER BY device_id');
     return NextResponse.json({ success: true, data: result.rows }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

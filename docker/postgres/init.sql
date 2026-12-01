@@ -22,13 +22,15 @@ CREATE TABLE device (
 INSERT INTO patient (hn, name, lastname) VALUES
   ('DEMO-001', 'ผู้ป่วยตัวอย่าง', 'หนึ่ง'),
   ('DEMO-002', 'ผู้ป่วยตัวอย่าง', 'สอง'),
-  ('DEMO-003', 'ผู้ป่วยตัวอย่าง', 'สาม')
+  ('DEMO-003', 'ผู้ป่วยตัวอย่าง', 'สาม'),
+  ('DEMO-004', 'ผู้ป่วยตัวอย่าง', 'สี่')
 ON CONFLICT (hn) DO NOTHING;
 
 INSERT INTO device (device_id, location, model) VALUES
   ('sensor-001', 'Demo Bed 1', 'Simulated Sensor'),
   ('sensor-002', 'Demo Bed 2', 'Simulated Sensor'),
-  ('sensor-003', 'Demo Bed 3', 'Simulated Sensor');
+  ('sensor-003', 'Demo Bed 3', 'Simulated Sensor'),
+  ('sensor-004', 'Demo Bed 4', 'Simulated Sensor');
 
 CREATE TABLE device_active_period (
   id BIGSERIAL PRIMARY KEY,
@@ -50,6 +52,16 @@ CREATE TABLE assign_device (
   assigned_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   discharged_at TIMESTAMPTZ
 );
+
+-- Fictional scenario beds: normal, slow pulse, fast pulse, and fall.
+INSERT INTO assign_device (hn, device_id, patient_name, patient_lastname)
+SELECT p.hn, d.device_id, p.name, p.lastname
+FROM (VALUES
+  ('DEMO-001', 'sensor-001'), ('DEMO-002', 'sensor-002'),
+  ('DEMO-003', 'sensor-003'), ('DEMO-004', 'sensor-004')
+) AS demo(hn, device_id)
+JOIN patient p ON p.hn = demo.hn
+JOIN device d ON d.device_id = demo.device_id;
 
 CREATE TYPE user_role AS ENUM ('admin', 'doctor', 'nurse', 'staff');
 CREATE TABLE users (

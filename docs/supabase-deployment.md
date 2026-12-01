@@ -12,7 +12,10 @@ Docker Compose file and Node-RED flow remain unchanged.
    Editor, run `docker/postgres/init.sql`, `docker/postgres/02-auth.sql`,
    `docker/postgres/05-simulated-readings.sql`, and
    `docker/postgres/06-supabase-lockdown.sql`, in that order. These files create
-   fictional seed patients and devices. The lockdown file prevents browser API
+   fictional seed patients and devices. Run the prepared
+   `docker/postgres/08-supabase-demo-data.sql` in Supabase SQL Editor to add four scenario
+   assignments, 24 hours of fictional history, and the updated minute-by-minute
+   generator. The lockdown file prevents browser API
    roles from reading the app's tables; the app continues to use server-side SQL.
 2. If preserving local PostgreSQL records, export data from the local database
    and import it after creating the schema. Exclude the three fictional seed
@@ -26,6 +29,9 @@ Docker Compose file and Node-RED flow remain unchanged.
    Readings are generated every minute only for active assigned devices. A new
    assignment may take up to a minute to show its first reading. The existing
    Set the cloud build's stale threshold to 150 seconds as described below.
+   The four scenario devices show normal pulse, slow pulse, fast pulse, and fall;
+   abnormal readings raise in-app alerts for signed-in caregivers. This demo
+   does not send separate email or SMS alerts.
 
 ## Configure Vercel
 
