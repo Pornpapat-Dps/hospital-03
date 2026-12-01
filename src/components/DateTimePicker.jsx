@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CalendarDays, Check, ChevronDown } from 'lucide-react';
 import { th } from 'date-fns/locale';
 import { Calendar } from '@/components/ui/calendar';
@@ -27,21 +27,11 @@ function CalendarDropdown({ options, value, onChange, disabled, 'aria-label': ar
   const [open, setOpen] = useState(false);
   const [decadeStart, setDecadeStart] = useState(2020);
   const [yearInput, setYearInput] = useState('');
-  const rootRef = useRef(null);
   const selectedIndex = options?.findIndex((option) => String(option.value) === String(value)) ?? -1;
   const isYear = options?.length > 20;
   const years = isYear ? options.filter((option) => Number(option.value) >= decadeStart && Number(option.value) < decadeStart + 10) : [];
   const firstYear = Number(options?.[0]?.value);
   const lastYear = Number(options?.at(-1)?.value);
-
-  useEffect(() => {
-    if (!open) return;
-    const closeOutside = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    return () => document.removeEventListener('pointerdown', closeOutside);
-  }, [open]);
 
   const selectedLabel = options?.[selectedIndex]?.label;
   const selectValue = (next) => {
@@ -51,7 +41,7 @@ function CalendarDropdown({ options, value, onChange, disabled, 'aria-label': ar
   const submitYear = () => {
     if (options?.some((option) => String(option.value) === yearInput && !option.disabled)) selectValue(yearInput);
   };
-  return <div ref={rootRef} className="relative">
+  return <div className="relative">
     <button type="button" role="combobox" aria-label={ariaLabel} aria-expanded={open} aria-controls={open ? `${ariaLabel}-options` : undefined} disabled={disabled} onClick={() => { setOpen((current) => !current); setDecadeStart(Math.floor(Number(value) / 10) * 10); setYearInput(String(value)); }} onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }} className="inline-flex min-h-9 items-center justify-between gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#1B2A4A] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2A4A]">
       {selectedLabel}<ChevronDown size={15} aria-hidden="true" />
     </button>
@@ -92,7 +82,7 @@ export default function DateTimePicker({ value, onChange, label, disabled = fals
     <label htmlFor={id} className="text-sm font-medium text-[#1B2A4A]">{label}</label>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild><Button id={id} type="button" variant="outline" disabled={disabled} className="min-h-11 w-full min-w-0 justify-start overflow-hidden border-slate-300 bg-white text-left font-normal text-[#101828] hover:bg-[#E6EDF5]"><CalendarDays data-icon="inline-start" /><span className="min-w-0 truncate">{selected ? `${selected.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}${dateOnly ? '' : ` · ${time} น.`}` : dateOnly ? 'เลือกวันที่' : 'เลือกวันเวลา'}</span></Button></PopoverTrigger>
-      <PopoverContent data-calendar-dropdown-container align="start" sideOffset={6} container={popupContainer} className={`max-h-[min(80dvh,36rem)] w-[min(22rem,calc(100vw-1rem))] border-slate-200 bg-white p-2 text-[#101828] shadow-xl sm:w-auto sm:max-w-[calc(100vw-1rem)] ${dateOnly ? 'overflow-visible' : 'overflow-y-auto'}`}>
+      <PopoverContent data-calendar-dropdown-container align="start" side="bottom" avoidCollisions={false} sideOffset={6} container={popupContainer} className={`max-h-[min(80dvh,36rem)] w-[min(22rem,calc(100vw-1rem))] border-slate-200 bg-white p-2 text-[#101828] shadow-xl sm:w-auto sm:max-w-[calc(100vw-1rem)] ${dateOnly ? 'overflow-visible' : 'overflow-y-auto'}`}>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           <Calendar mode="single" selected={selected} onSelect={chooseDay} disabled={disabledDays} locale={th} captionLayout="dropdown" components={{ Dropdown: CalendarDropdown }} startMonth={dateOnly ? new Date(1900, 0, 1) : minDate || new Date(2000, 0, 1)} endMonth={maxDate || new Date()} initialFocus />
           {!dateOnly && <div className="flex justify-center self-stretch border-t border-slate-200 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
