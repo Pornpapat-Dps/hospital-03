@@ -25,7 +25,7 @@ function formatLocalDate(day) {
 }
 
 function CalendarDropdown({ options, value, onChange, disabled, 'aria-label': ariaLabel }) {
-  const popupContainer = typeof document !== 'undefined' ? document.querySelector('.swal2-popup') || undefined : undefined;
+  const popupContainer = typeof document !== 'undefined' ? document.querySelector('[data-calendar-dropdown-container]') || undefined : undefined;
   return <SelectPrimitive.Root value={String(value)} onValueChange={(next) => onChange({ target: { value: next } })} disabled={disabled}>
     <SelectPrimitive.Trigger aria-label={ariaLabel} className="inline-flex min-h-9 items-center justify-between gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#1B2A4A] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2A4A]">
       <SelectPrimitive.Value />
@@ -63,7 +63,7 @@ export default function DateTimePicker({ value, onChange, label, disabled = fals
     <label htmlFor={id} className="text-sm font-medium text-[#1B2A4A]">{label}</label>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild><Button id={id} type="button" variant="outline" disabled={disabled} className="min-h-11 w-full min-w-0 justify-start overflow-hidden border-slate-300 bg-white text-left font-normal text-[#101828] hover:bg-[#E6EDF5]"><CalendarDays data-icon="inline-start" /><span className="min-w-0 truncate">{selected ? `${selected.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}${dateOnly ? '' : ` · ${time} น.`}` : dateOnly ? 'เลือกวันที่' : 'เลือกวันเวลา'}</span></Button></PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} container={popupContainer} className="max-h-[min(80dvh,36rem)] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto border-slate-200 bg-white p-2 text-[#101828] shadow-xl sm:w-auto sm:max-w-[calc(100vw-1rem)]">
+      <PopoverContent data-calendar-dropdown-container align="start" sideOffset={6} container={popupContainer} className={`max-h-[min(80dvh,36rem)] w-[min(22rem,calc(100vw-1rem))] border-slate-200 bg-white p-2 text-[#101828] shadow-xl sm:w-auto sm:max-w-[calc(100vw-1rem)] ${dateOnly ? 'overflow-visible' : 'overflow-y-auto'}`}>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           <Calendar mode="single" selected={selected} onSelect={chooseDay} disabled={disabledDays} locale={th} captionLayout="dropdown" components={{ Dropdown: CalendarDropdown }} startMonth={dateOnly ? new Date(1900, 0, 1) : minDate || new Date(2000, 0, 1)} endMonth={maxDate || new Date()} initialFocus />
           {!dateOnly && <div className="flex justify-center self-stretch border-t border-slate-200 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
