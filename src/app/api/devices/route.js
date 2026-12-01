@@ -31,6 +31,8 @@ export async function GET(request) {
         // ถ้ามี stop ก็ใส่ stop ด้วย, ถ้าไม่มี stop ก็เอา start ถึงปัจจุบัน
         const stopString = stopParam ? `, stop: ${stopParam}` : '';
         rangeQuery = `|> range(start: ${startParam}${stopString})`;
+    } else if (relativeRange === 'all') {
+        rangeQuery = '|> range(start: 1970-01-01T00:00:00Z)';
     } else {
         // กรณีใช้ range ย้อนหลังปกติ (Default: -1h)
         const r = relativeRange || '-1h';
@@ -47,7 +49,9 @@ export async function GET(request) {
     if (!/^[A-Za-z0-9_-]{3,64}$/.test(device_id) || !await canViewDevice(await currentUser(request), device_id)) {
       return NextResponse.json({ error: 'ไม่มีสิทธิ์ดูอุปกรณ์นี้' }, { status: 403 });
     }
-    if ((startParam && !/^\d{4}-\d\d-\d\dT[\d:.+-]+Z?$/.test(startParam)) || (stopParam && !/^\d{4}-\d\d-\d\dT[\d:.+-]+Z?$/.test(stopParam)) || (relativeRange && !/^-[1-9]\d*[smhd]$/.test(relativeRange))) {
+    if ((startParam && (!/^\d{4}-\d\d-\d\dT[\d:.+-]+Z?$/.test(startParam) || !Number.isFinite(Date.parse(startParam)))) ||
+        (stopParam && (!startParam || !/^\d{4}-\d\d-\d\dT[\d:.+-]+Z?$/.test(stopParam) || !Number.isFinite(Date.parse(stopParam)) || Date.parse(stopParam) <= Date.parse(startParam))) ||
+        (relativeRange && relativeRange !== 'all' && !/^-[1-9]\d*[smhd]$/.test(relativeRange))) {
       return NextResponse.json({ error: 'ช่วงเวลาไม่ถูกต้อง' }, { status: 400 });
     }
     const fields = fieldsParam.split(',');
@@ -64,7 +68,8 @@ export async function GET(request) {
     // --- จุดที่แก้ไข: เอา rangeQuery ที่เราสร้างข้างบนมาแปะตรงนี้ ---
     let data;
     if (usesPostgresReadings()) {
-      data = await deviceReadings(device_id, startParam || relativeStart(relativeRange || '-1h'), stopParam || new Date().toISOString(), true);
+      const start = startParam || (relativeRange === 'all' ? '1970-01-01T00:00:00.000Z' : relativeStart(relativeRange || '-1h'));
+      data = await deviceReadings(device_id, start, stopParam || new Date().toISOString(), true);
       data = data.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => key === '_time' || fields.map(field => field.trim()).includes(key))));
     } else {
       const { queryApi, bucket } = getInfluxDB();

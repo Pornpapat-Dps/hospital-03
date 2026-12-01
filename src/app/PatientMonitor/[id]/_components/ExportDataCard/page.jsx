@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { confirmAction, notify } from '@/lib/sweetalert';
 import DateTimePicker from '@/components/DateTimePicker';
+import { generateSensorCsv } from '@/lib/export-csv';
 import {
   Download,
   FileText,
@@ -26,13 +27,6 @@ function SectionHeader({ icon: Icon, title }) {
 
 // --- 1. Constants & Utilities (แยกส่วน Data Logic) ---
 
-const POSTURE_MAP = {
-  0: "นอน/นั่ง",
-  1: "ยืน/เดิน",
-  2: "เดินเร็ว/วิ่ง",
-  3: "ล้ม"
-};
-
 const QUICK_RANGES = [
   { label: "1 ชั่วโมง", value: "1h", range: "-1h" },
   { label: "6 ชั่วโมง", value: "6h", range: "-6h" },
@@ -43,35 +37,6 @@ const QUICK_RANGES = [
   { label: "6 เดือน", value: "6m", range: "-180d" },
   { label: "1 ปี", value: "1y", range: "-365d" },
 ];
-
-/**
- * แปลงข้อมูล JSON เป็น CSV String พร้อม BOM สำหรับ Excel
- */
-const generateCSVContent = (data, patientName, hn) => {
-  if (!data || data.length === 0) return null;
-
-  const headers = [
-    "วันที่และเวลา",
-    "อัตราการเต้นหัวใจ (bpm)",
-    "อุณหภูมิร่างกาย (°C)",
-    "แบตเตอรี่ (%)",
-    "ท่าทาง",
-    "ชื่อผู้ป่วย",
-    "HN"
-  ];
-
-  const rows = data.map(row => [
-    `"${new Date(row._time).toLocaleString('th-TH')}"`, // Wrap quotes กัน format เพี้ยน
-    row.heart_rate || 0,
-    row.temperature || 0,
-    row.BatteryPercent || 0,
-    `"${POSTURE_MAP[row.posture] || "-"}"`,
-    `"${patientName || "-"}"`,
-    `"${hn || "-"}"`
-  ]);
-
-  return [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
-};
 
 /**
  * สั่ง Browser ให้ Download File
@@ -86,6 +51,7 @@ const triggerFileDownload = (content, filename) => {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 // --- 2. Main Component ---
@@ -100,8 +66,8 @@ export default function ExportDataCard({ deviceInfo, deviceId }) {
   const fetchExportData = async (params) => {
     const query = new URLSearchParams({ device: deviceId, ...params }).toString();
     const res = await fetch(`/api/devices?${query}`);
-    if (!res.ok) throw new Error("API Error");
     const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error || 'โหลดข้อมูลไม่สำเร็จ');
     return json.data || [];
   };
 
@@ -110,7 +76,7 @@ export default function ExportDataCard({ deviceInfo, deviceId }) {
     // Validate Custom Range
     if (type === 'custom') {
       if (!dateRange.start || !dateRange.end) return notify('กรุณาระบุวันเวลาให้ครบถ้วน', 'warning');
-      if (new Date(dateRange.start) > new Date(dateRange.end)) return notify('เวลาเริ่มต้นต้องมาก่อนเวลาสิ้นสุด', 'warning');
+      if (!Number.isFinite(Date.parse(dateRange.start)) || !Number.isFinite(Date.parse(dateRange.end)) || new Date(dateRange.start) >= new Date(dateRange.end)) return notify('เวลาเริ่มต้นต้องมาก่อนเวลาสิ้นสุด', 'warning');
     }
 
     // Confirm for All Data
@@ -123,7 +89,7 @@ export default function ExportDataCard({ deviceInfo, deviceId }) {
       // 1. Fetch Data
       let data = [];
       if (type === 'quick') data = await fetchExportData({ range: params.range });
-      else if (type === 'custom') data = await fetchExportData({ start: new Date(dateRange.start).toISOString(), end: new Date(dateRange.end).toISOString() });
+      else if (type === 'custom') data = await fetchExportData({ start: new Date(dateRange.start).toISOString(), stop: new Date(dateRange.end).toISOString() });
       else if (type === 'all') data = await fetchExportData({ range: 'all' });
 
       if (data.length === 0) {
@@ -133,11 +99,11 @@ export default function ExportDataCard({ deviceInfo, deviceId }) {
       }
 
       // 2. Generate CSV
-      const csvContent = generateCSVContent(data, deviceInfo?.patient_name, deviceInfo?.hn);
+      const csvContent = generateSensorCsv(data, { deviceId, patientName: deviceInfo?.patient_name, hn: deviceInfo?.hn });
 
       // 3. Download
       const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      const filename = `Export_${deviceInfo?.hn || deviceId}_${type}_${timestamp}.csv`;
+      const filename = `Export_${String(deviceInfo?.hn || deviceId).replace(/[^A-Za-z0-9_-]/g, '_')}_${type}_${timestamp}.csv`;
       triggerFileDownload(csvContent, filename);
 
       setStatus("success");
@@ -149,7 +115,7 @@ export default function ExportDataCard({ deviceInfo, deviceId }) {
     } catch (error) {
       console.error(error);
       setStatus("error");
-      await notify('เกิดข้อผิดพลาดในการส่งออกข้อมูล', 'error');
+      await notify(`ส่งออกข้อมูลไม่สำเร็จ: ${error.message}`, 'error');
     }
   };
 
