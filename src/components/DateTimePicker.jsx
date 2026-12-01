@@ -25,9 +25,14 @@ function formatLocalDate(day) {
 
 function CalendarDropdown({ options, value, onChange, disabled, 'aria-label': ariaLabel }) {
   const [open, setOpen] = useState(false);
+  const [decadeStart, setDecadeStart] = useState(2020);
+  const [yearInput, setYearInput] = useState('');
   const rootRef = useRef(null);
-  const listRef = useRef(null);
   const selectedIndex = options?.findIndex((option) => String(option.value) === String(value)) ?? -1;
+  const isYear = options?.length > 20;
+  const years = isYear ? options.filter((option) => Number(option.value) >= decadeStart && Number(option.value) < decadeStart + 10) : [];
+  const firstYear = Number(options?.[0]?.value);
+  const lastYear = Number(options?.at(-1)?.value);
 
   useEffect(() => {
     if (!open) return;
@@ -38,21 +43,32 @@ function CalendarDropdown({ options, value, onChange, disabled, 'aria-label': ar
     return () => document.removeEventListener('pointerdown', closeOutside);
   }, [open]);
 
-  useEffect(() => {
-    if (open && listRef.current && selectedIndex >= 0) {
-      listRef.current.scrollTop = Math.max(0, selectedIndex * 40 - 80);
-    }
-  }, [open, selectedIndex]);
-
   const selectedLabel = options?.[selectedIndex]?.label;
+  const selectValue = (next) => {
+    onChange({ target: { value: String(next) } });
+    setOpen(false);
+  };
+  const submitYear = () => {
+    if (options?.some((option) => String(option.value) === yearInput && !option.disabled)) selectValue(yearInput);
+  };
   return <div ref={rootRef} className="relative">
-    <button type="button" role="combobox" aria-label={ariaLabel} aria-expanded={open} aria-controls={open ? `${ariaLabel}-options` : undefined} disabled={disabled} onClick={() => setOpen((current) => !current)} onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }} className="inline-flex min-h-9 items-center justify-between gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#1B2A4A] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2A4A]">
+    <button type="button" role="combobox" aria-label={ariaLabel} aria-expanded={open} aria-controls={open ? `${ariaLabel}-options` : undefined} disabled={disabled} onClick={() => { setOpen((current) => !current); setDecadeStart(Math.floor(Number(value) / 10) * 10); setYearInput(String(value)); }} onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }} className="inline-flex min-h-9 items-center justify-between gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-[#1B2A4A] shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B2A4A]">
       {selectedLabel}<ChevronDown size={15} aria-hidden="true" />
     </button>
-    {open && <div id={`${ariaLabel}-options`} ref={listRef} role="listbox" aria-label={ariaLabel} className="absolute left-0 top-full z-50 mt-1 max-h-60 min-w-24 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-      {options?.map((option) => <button key={option.value} type="button" role="option" aria-selected={String(option.value) === String(value)} disabled={option.disabled} onClick={() => { onChange({ target: { value: String(option.value) } }); setOpen(false); }} className="relative flex h-10 w-full cursor-pointer items-center rounded-lg py-2 pl-8 pr-3 text-left text-sm text-[#1B2A4A] hover:bg-[#E6EDF5] focus-visible:bg-[#E6EDF5] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40">
-        {String(option.value) === String(value) && <Check size={15} aria-hidden="true" className="absolute left-2" />}{option.label}
-      </button>)}
+    {open && <div id={`${ariaLabel}-options`} role="dialog" aria-label={ariaLabel} className="absolute left-0 top-full z-50 mt-1 min-w-24 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+      {isYear && <>
+        <div className="mb-2 flex items-center justify-between gap-2 whitespace-nowrap text-sm font-semibold text-[#1B2A4A]">
+          <button type="button" aria-label="ช่วงปีก่อนหน้า" disabled={decadeStart <= firstYear} onClick={() => setDecadeStart((year) => year - 10)} className="rounded-lg px-2 py-1 hover:bg-[#E6EDF5] disabled:opacity-30">‹</button>
+          <span>{decadeStart}–{Math.min(decadeStart + 9, lastYear)}</span>
+          <button type="button" aria-label="ช่วงปีถัดไป" disabled={decadeStart + 10 > lastYear} onClick={() => setDecadeStart((year) => year + 10)} className="rounded-lg px-2 py-1 hover:bg-[#E6EDF5] disabled:opacity-30">›</button>
+        </div>
+        <div className="mb-2 flex gap-1"><input type="number" aria-label="กรอกปี ค.ศ." min={firstYear} max={lastYear} value={yearInput} onChange={(event) => setYearInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') submitYear(); if (event.key === 'Escape') setOpen(false); }} className="min-w-0 w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm" /><button type="button" onClick={submitYear} className="rounded-lg bg-[#1B2A4A] px-2 text-sm text-white">ไปปี</button></div>
+      </>}
+      <div className="grid grid-cols-3 gap-1">
+        {(isYear ? years : options)?.map((option) => <button key={option.value} type="button" aria-label={String(option.label)} aria-pressed={String(option.value) === String(value)} disabled={option.disabled} onClick={() => selectValue(option.value)} className="flex h-9 min-w-12 items-center justify-center gap-1 rounded-lg px-2 text-sm text-[#1B2A4A] hover:bg-[#E6EDF5] focus-visible:bg-[#E6EDF5] focus-visible:outline-none aria-pressed:bg-[#E6EDF5] disabled:opacity-40">
+          {String(option.value) === String(value) && <Check size={13} aria-hidden="true" />}{option.label}
+        </button>)}
+      </div>
     </div>}
   </div>;
 }
