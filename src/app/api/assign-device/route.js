@@ -59,6 +59,15 @@ export async function POST(request) {
         );
       }
       const patient = patientResult.rows[0];
+      const currentAssignment = await client.query(
+        "SELECT device_id FROM assign_device WHERE hn = $1 AND status = 'active' LIMIT 1",
+        [hn]
+      );
+      if (currentAssignment.rows.length) {
+        const error = new Error(`ผู้ป่วยรายนี้จับคู่กับ ${currentAssignment.rows[0].device_id} แล้ว`);
+        error.status = 409;
+        throw error;
+      }
       console.log(`✅ Patient ${hn} saved`);
 
       // 4.2 บันทึก/อัปเดต Device
