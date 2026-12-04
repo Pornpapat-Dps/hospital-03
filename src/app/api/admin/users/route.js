@@ -20,14 +20,14 @@ export async function POST(request) {
   const lastName = String(body.last_name || '').trim();
   const role = body.role;
   const deviceIds = body.device_ids;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150 || !firstName || firstName.length > 100 || lastName.length > 100 || !['staff','admin'].includes(role) || !Array.isArray(deviceIds) || deviceIds.some(id => typeof id !== 'string')) return NextResponse.json({ error: 'ข้อมูลบัญชีไม่ถูกต้อง' }, { status: 400 });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150 || !firstName || firstName.length > 100 || lastName.length > 100 || !['staff', 'admin'].includes(role) || !Array.isArray(deviceIds) || deviceIds.some(id => typeof id !== 'string')) return NextResponse.json({ error: 'ข้อมูลบัญชีไม่ถูกต้อง' }, { status: 400 });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const result = await client.query('INSERT INTO users (username, email, first_name, last_name, role) VALUES ($1,$1,$2,$3,$4) RETURNING id', [email, firstName, lastName || null, role]);
     const userId = result.rows[0].id;
     if (role === 'staff') for (const id of [...new Set(deviceIds)]) await client.query('INSERT INTO staff_device_access (user_id, device_id) VALUES ($1,$2)', [userId, id]);
-    await client.query('INSERT INTO admin_audit (actor_id,target_id,action) VALUES ($1,$2,$3)', [actor.id,userId,'create']);
+    await client.query('INSERT INTO admin_audit (actor_id,target_id,action) VALUES ($1,$2,$3)', [actor.id, userId, 'create']);
     await client.query('COMMIT');
     return NextResponse.json({ success: true, id: userId }, { status: 201 });
   } catch (error) {
